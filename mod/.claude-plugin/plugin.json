@@ -1,0 +1,5 @@
+{
+  "name": "menu-bar-limits",
+  "version": "0.1.0",
+  "description": "Saves your plan limits to a file on your Mac, so Bottleneck can show them"
+}

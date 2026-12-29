@@ -1,0 +1,11 @@
+{
+  "name": "absolutely-the-bottleneck",
+  "owner": { "name": "Evgeny Nikiforov" },
+  "plugins": [
+    {
+      "name": "menu-bar-limits",
+      "source": "./mod",
+      "description": "Saves your plan limits to a file on your Mac, so Bottleneck can show them"
+    }
+  ]
+}
