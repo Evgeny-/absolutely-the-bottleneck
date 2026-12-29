@@ -18,7 +18,7 @@ The little guy in the menu bar sleeps when nothing is going on, looks around whi
 
 <p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/moods-dark.png">
-  <img src="media/moods-light.png" width="720" alt="Asleep: all quiet. Looking around: Claude is working. Eyes wide open: Claude waits for you.">
+  <img src="media/moods-light.png" width="720" alt="Asleep: nothing is running. Looking around: Claude is working. Eyes wide open: Claude is waiting for you.">
 </picture></p>
 
 Orange is how many sessions are waiting for an answer. Blue is how many finished while you were doing something else. When that happens, you see the session's name in the menu bar for a few seconds and get a normal notification.

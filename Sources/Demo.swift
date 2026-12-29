@@ -7,9 +7,9 @@
 import SwiftUI
 
 enum Demo {
-    static let size = NSSize(width: 880, height: 620)
+    static let size = NSSize(width: 720, height: 450)
     static let bar: CGFloat = 30
-    static let iconRight: CGFloat = 594
+    static let iconRight: CGFloat = 434
     static let scale: CGFloat = 2
     static let fps = 30.0
 
@@ -24,31 +24,21 @@ enum Demo {
     }
 
     static let waiting = [
-        session("Flaky checkout test", .waiting, 12, "Retry the test, or fix the race in the cart?"),
-        session("Postgres 18 upgrade", .waiting, 34, "OK to run the migration on staging?"),
+        session("Flaky checkout test", .waiting, 4, "Retry the test or fix the race?"),
+        session("Postgres 18 upgrade", .waiting, 1, "OK to migrate staging?"),
     ]
-    static let finished = [
-        session("Dark mode for settings", .finished, 3, "PR #218 is open, all checks pass"),
-        session("Slow search on orders", .finished, 21, "Added an index: 1.9 s is now 40 ms"),
-        session("Invoice PDF export", .finished, 48, "Works for all three templates"),
-    ]
+    static let finished = [session("Dark mode for settings", .finished, 7, "PR #218 is ready")]
     static let working = [
-        session("Rate limits for the public API", .working, 2),
-        session("Move cron jobs to a queue", .working, 9),
-        session("Release notes for 4.2", .working, 16),
+        session("Invoice PDF export", .working, 12),
+        session("Release notes", .working, 16),
     ]
-    static let decisions = [session("New login page", .decision, 75, "Pick one of the two layouts")]
     private static let merged = PullRequest(number: 1, isOpen: false, isMerged: true)
-    private static let open = PullRequest(number: 2, isOpen: true, isMerged: false)
     static let idle = [
-        session("Rename Customer to Account", .idle, 130, pid: 1, [merged, merged]),
-        session("Fix the broken unsubscribe link", .idle, 300, pid: 2, [merged]),
-        session("Upgrade to TypeScript 7", .idle, 1500, pid: 3, [merged, merged, merged]),
-        session("Why did the nightly backup fail?", .idle, 3100, pid: 4),
-        session("Webhook retries with backoff", .idle, 4600, pid: 5, [merged]),
-        session("Try a new icon set", .idle, 8800, pid: 6, [PullRequest(number: 3, isOpen: false, isMerged: false)]),
-        session("Faster image uploads", .idle, 55, pid: 7, [open]),
-        session("Translate the emails to Spanish", .idle, 400, pid: 8, [open]),
+        session("Rename Customer to Account", .idle, 130, pid: 1, [merged]),
+        session("Broken unsubscribe link", .idle, 300, pid: 2, [merged]),
+        session("Why did the backup fail?", .idle, 3100, pid: 3),
+        session("Webhook retries", .idle, 4600, pid: 4, [merged]),
+        session("Faster image uploads", .idle, 400, pid: 5, [PullRequest(number: 2, isOpen: true, isMerged: false)]),
     ]
 
     static func store(_ sessions: [Session]) -> Store {
@@ -59,10 +49,10 @@ enum Demo {
             Limit(title: "5-hour limit", used: 62, resets: Calendar.current.date(bySettingHour: 13, minute: 0, second: 0, of: Date())),
             Limit(title: "Weekly limit", used: 38, resets: Calendar.current.nextDate(after: Date() + 86400, matching: DateComponents(hour: 9, weekday: 2), matchingPolicy: .nextTime)),
         ]
-        store.use.app = 2300 * mb
-        store.use.sessions = 3900 * mb
-        store.use.sessionCount = 17
-        store.use.servers = [("storefront", 3000, 910), ("admin", 5173, 640), ("api", 8080, 380), ("docs", 4321, 210)].map {
+        store.use.app = 1400 * mb
+        store.use.sessions = 1200 * mb
+        store.use.sessionCount = 5
+        store.use.servers = [("storefront", 3000, 610), ("api", 8080, 290)].map {
             ServerGroup(folder: "/" + $0.0, name: $0.0, ports: [$0.1], memory: $0.2 * mb)
         }
         for (i, s) in idle.enumerated() { store.use.memoryOf[s.pid] = UInt64(110 + (i * 37) % 60) * mb }
@@ -86,11 +76,10 @@ enum Demo {
     private static func wait(_ seconds: Double) { RunLoop.current.run(until: Date() + seconds) }
 
     /// The whole desktop with the panel open, as macOS draws it.
-    private static func desktop(_ sessions: [Session], servers: Bool = false, dark: Bool = true) -> NSBitmapImageRep {
+    private static func desktop(dark: Bool) -> NSBitmapImageRep {
         let back = Backdrop(frame: NSRect(origin: .zero, size: size))
         back.scene = Scene(isDark: dark, isOpen: true)
-        back.scene.ticker.setCounts(
-            waiting: sessions.filter { $0.kind == .waiting }.count, finished: sessions.filter { $0.kind == .finished }.count, working: 3)
+        back.scene.ticker.setCounts(waiting: waiting.count, finished: finished.count, working: working.count)
         let screen = NSScreen.screens[0].frame
         let window = NSWindow(
             contentRect: NSRect(origin: NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2), size: size),
@@ -102,11 +91,9 @@ enum Demo {
         window.ignoresMouseEvents = true
         window.orderFrontRegardless()
 
-        let list = Flag()
-        list.on = servers
         let host = NSHostingController(
             rootView: Panel(
-                store: store(sessions), banners: Banners(isAllowed: true), open: { _ in }, openArchive: {}, openSettings: {}, servers: list))
+                store: store(waiting + finished + working), banners: Banners(isAllowed: true), open: { _ in }, openArchive: {}, openSettings: {}))
         host.sizingOptions = .preferredContentSize
         let popover = NSPopover()
         popover.animates = false
@@ -129,8 +116,8 @@ enum Demo {
         override var isMainWindow: Bool { true }
     }
 
-    private static func archive(_ sessions: [Session], dark: Bool) -> NSBitmapImageRep {
-        let view = ArchiveView(store: store(sessions), picked: Picked(), close: {}).environment(\.controlActiveState, .key)
+    private static func archive(dark: Bool) -> NSBitmapImageRep {
+        let view = ArchiveView(store: store(idle), picked: Picked(), close: {}).environment(\.controlActiveState, .key)
         let window = ActiveWindow(contentViewController: NSHostingController(rootView: view))
         window.isReleasedWhenClosed = false
         window.title = "Archive Sessions"
@@ -149,11 +136,10 @@ enum Demo {
 
     static func savePictures(to dir: String) {
         LoginItem.shared.looks = true
-        let all = waiting + finished + working + decisions + idle
         for dark in [false, true] {
             let look = dark ? "dark" : "light"
-            save(desktop(all, servers: true, dark: dark), "\(dir)/panel-\(look).png")
-            save(archive(all, dark: dark), "\(dir)/archive-\(look).png")
+            save(desktop(dark: dark), "\(dir)/panel-\(look).png")
+            save(archive(dark: dark), "\(dir)/archive-\(look).png")
             save(moods(dark), "\(dir)/moods-\(look).png")
         }
     }
@@ -179,7 +165,7 @@ enum Demo {
 
     private static func moods(_ dark: Bool) -> NSBitmapImageRep {
         let ink: NSColor = dark ? .white : NSColor(white: 0.13, alpha: 1)
-        let list: [(Mood, String)] = [(.asleep, "All quiet"), (.looking(1), "Claude is working"), (.awake, "Claude waits for you")]
+        let list: [(Mood, String)] = [(.asleep, "Nothing is running"), (.looking(1), "Claude is working"), (.awake, "Claude is waiting for you")]
         return paint(NSSize(width: 720, height: 128)) {
             for (i, (mood, label)) in list.enumerated() {
                 let x = 120 + CGFloat(i) * 240
@@ -204,7 +190,7 @@ enum Demo {
 
     // MARK: Video
 
-    static let length = 27.4
+    static let length = 24.2
 
     /// Eases from 0 to 1 while `t` goes from `start` to `start + length`.
     private static func ease(_ t: Double, _ start: Double, _ length: Double = 0.35) -> CGFloat {
@@ -217,62 +203,54 @@ enum Demo {
         return CGFloat(x * x * (3 - 2 * x))
     }
 
-    private struct Name { let at, hold: Double; let title: String; let color: NSColor; var more = 0 }
-    private static let names = [
-        Name(at: 2.6, hold: 2.0, title: "Dark mode for settings", color: .systemBlue),
-        Name(at: 5.6, hold: 2.0, title: "Flaky checkout test", color: .systemOrange),
-        Name(at: 8.4, hold: 1.5, title: "Postgres 18 upgrade", color: .systemOrange, more: 2),
+    private static let names: [(at: Double, title: String, color: NSColor)] = [
+        (2.4, "Dark mode for settings", .systemBlue), (5.2, "Flaky checkout test", .systemOrange), (8.0, "Postgres 18 upgrade", .systemOrange),
     ]
     /// When each count of waiting and finished sessions begins.
     private static let counts: [(at: Double, waiting: Int, finished: Int)] = [
-        (0, 0, 0), (2.9, 0, 1), (5.9, 1, 1), (8.7, 2, 3), (18.4, 2, 0), (21.8, 1, 0), (23.2, 0, 0),
+        (0, 0, 0), (2.7, 0, 1), (5.5, 1, 1), (8.3, 2, 1), (17.9, 1, 1), (18.9, 0, 1), (19.9, 0, 0),
     ]
     private static let captions: [(from: Double, to: Double, text: String)] = [
-        (0.2, 2.5, "Nine sessions, all busy."),
-        (2.8, 5.4, "One just finished."),
-        (5.8, 8.2, "This one has a question."),
-        (8.6, 11.2, "You're absolutely\nthe bottleneck!"),
-        (21.0, 23.8, "Press F6, answer, repeat."),
-        (24.2, 27.1, "OK, back to Reddit."),
+        (0.2, 2.1, "Claude is working"),
+        (2.6, 4.9, "Claude finished"),
+        (5.4, 7.7, "Claude is waiting for you"),
+        (8.4, 11.0, "You're absolutely\nthe bottleneck!"),
+        (17.0, 20.5, "F6 opens the next session"),
+        (21.0, 23.8, "You're absolutely right!"),
     ]
-    private static let presses = [21.6, 23.0]
-    /// Clicks on the icon, on the servers, and on Mark All as Read.
-    private static let clicks = [12.15, 15.4, 18.3]
+    private static let presses = [17.8, 18.8, 19.8]
+    private static let click = 12.05
 
     static func writeVideo() {
         LoginItem.shared.looks = true
-        let rest = working + decisions + idle
-        let panels = [
-            desktop(waiting + finished + rest), desktop(waiting + finished + rest, servers: true), desktop(waiting + rest, servers: true),
-        ]
-        let scene = Scene(isDark: true)
+        let panel = desktop(dark: true), scene = Scene(isDark: true)
         let out = FileHandle.standardOutput
         for i in 0..<Int(length * fps) {
             autoreleasepool {
-                let rep = frame(Double(i) / fps, scene, panels)
+                let rep = frame(Double(i) / fps, scene, panel)
                 out.write(Data(bytes: rep.bitmapData!, count: rep.bytesPerRow * rep.pixelsHigh))
             }
         }
     }
 
-    private static func frame(_ t: Double, _ scene: Scene, _ panels: [NSBitmapImageRep]) -> NSBitmapImageRep {
+    private static func frame(_ t: Double, _ scene: Scene, _ panel: NSBitmapImageRep) -> NSBitmapImageRep {
         let now = counts.last { $0.at <= t }!, ticker = scene.ticker
-        ticker.setCounts(waiting: now.waiting, finished: now.finished, working: 3)
+        ticker.setCounts(waiting: now.waiting, finished: now.finished, working: 2)
         ticker.gaze = Int(t / 1.1) % 2 == 0 ? 1 : -1
         ticker.news = nil
         ticker.progress = 0
-        if let n = names.last(where: { $0.at <= t && t < $0.at + $0.hold + 0.7 }) {
-            ticker.news = .init(session: "", title: n.title, color: n.color, more: n.more)
-            ticker.progress = min(ease(t, n.at), 1 - ease(t, n.at + n.hold + 0.35))
+        if let n = names.last(where: { $0.at <= t && t < $0.at + 2.6 }) {
+            ticker.news = .init(session: "", title: n.title, color: n.color, more: 0)
+            ticker.progress = min(ease(t, n.at), 1 - ease(t, n.at + 2.2))
         }
         ticker.layoutWidth()
 
         // Close to the icon at first, back for the panel, and close again for the end.
-        let close = 1 - smooth(t, 11.2, 0.9) + smooth(t, 20.1, 0.9)
-        let zoom = 1 + 2.4 * close
+        let close = 1 - smooth(t, 11.1, 0.9) + smooth(t, 16.1, 0.9)
+        let zoom = 1 + 1.9 * close
         let icon = NSPoint(x: scene.icon.midX, y: scene.icon.midY), middle = NSPoint(x: size.width / 2, y: icon.y)
         func mix(_ a: NSPoint, _ b: NSPoint, _ f: CGFloat) -> NSPoint { NSPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f) }
-        let focus = mix(middle, icon, close), place = mix(middle, NSPoint(x: size.width / 2, y: size.height * 0.62), close)
+        let focus = mix(middle, icon, close), place = mix(middle, NSPoint(x: size.width / 2, y: size.height * 0.66), close)
 
         return paint(size) {
             let c = NSGraphicsContext.current!.cgContext
@@ -281,22 +259,20 @@ enum Demo {
             c.translateBy(x: place.x, y: place.y)
             c.scaleBy(x: zoom, y: zoom)
             c.translateBy(x: -focus.x, y: -focus.y)
-            scene.drawWindows()
+            scene.drawMenuBar()
             c.restoreGState()
 
-            let shown = min(ease(t, 12.2, 0.2), 1 - ease(t, 19.9, 0.2))
+            let shown = min(ease(t, click + 0.05, 0.2), 1 - ease(t, 15.9, 0.2))
             if shown > 0 {
-                let rep = panels[t < clicks[1] + 0.1 ? 0 : t < clicks[2] + 0.1 ? 1 : 2]
-                rep.draw(in: NSRect(origin: .zero, size: size), from: .zero, operation: .sourceOver, fraction: shown, respectFlipped: false, hints: nil)
+                panel.draw(in: NSRect(origin: .zero, size: size), from: .zero, operation: .sourceOver, fraction: shown, respectFlipped: false, hints: nil)
             }
             for p in captions { drawCaption(p.text, min(ease(t, p.from, 0.5), 1 - ease(t, p.to, 0.3))) }
-            drawKey(min(ease(t, 21.0, 0.4), 1 - ease(t, 23.8, 0.3)), pressed: presses.contains { $0 <= t && t < $0 + 0.18 })
+            drawKey(min(ease(t, 17.0, 0.4), 1 - ease(t, 20.5, 0.3)), pressed: presses.contains { $0 <= t && t < $0 + 0.18 })
 
-            let start = NSPoint(x: 470, y: 330), servers = NSPoint(x: icon.x + 112, y: 331), read = NSPoint(x: icon.x - 14, y: 442)
-            var p = mix(start, NSPoint(x: scene.icon.minX + 10, y: icon.y), smooth(t, 11.4, 0.7))
-            p = mix(p, servers, smooth(t, 14.2, 1.0))
-            p = mix(p, read, smooth(t, 17.2, 0.9))
-            drawPointer(p, min(ease(t, 11.4, 0.2), 1 - ease(t, 19.9, 0.2)), pressed: clicks.contains { $0 <= t && t < $0 + 0.15 })
+            // To the icon, and then out of the way.
+            var p = mix(NSPoint(x: 330, y: 230), NSPoint(x: scene.icon.minX + 10, y: icon.y - 3), smooth(t, 11.3, 0.7))
+            p = mix(p, NSPoint(x: 330, y: 60), smooth(t, 12.5, 0.8))
+            drawPointer(p, min(ease(t, 11.3, 0.2), 1 - ease(t, 15.9, 0.2)), pressed: click <= t && t < click + 0.15)
         }
     }
 
@@ -304,9 +280,9 @@ enum Demo {
         guard shown > 0, let c = NSGraphicsContext.current?.cgContext else { return }
         c.saveGState()
         c.setAlpha(shown)
-        var y: CGFloat = 250
+        var y: CGFloat = 200
         for line in s.components(separatedBy: "\n") {
-            let t = text(line, 42, .semibold, .white)
+            let t = text(line, 36, .semibold, .white)
             t.draw(at: NSPoint(x: (size.width - t.size().width) / 2, y: y - t.size().height - (1 - shown) * 10))
             y -= t.size().height
         }
@@ -317,9 +293,9 @@ enum Demo {
         guard shown > 0, let c = NSGraphicsContext.current?.cgContext else { return }
         c.saveGState()
         c.setAlpha(shown)
-        let r = NSRect(x: size.width / 2 - 38, y: pressed ? 65 : 70, width: 76, height: 70)
+        let r = NSRect(x: size.width / 2 - 38, y: pressed ? 45 : 50, width: 76, height: 70)
         NSColor(white: 0.08, alpha: 1).setFill()
-        NSBezierPath(roundedRect: NSRect(x: r.minX, y: 62, width: 76, height: 70), xRadius: 14, yRadius: 14).fill()
+        NSBezierPath(roundedRect: NSRect(x: r.minX, y: 42, width: 76, height: 70), xRadius: 14, yRadius: 14).fill()
         NSColor(white: pressed ? 0.24 : 0.29, alpha: 1).setFill()
         NSBezierPath(roundedRect: r, xRadius: 14, yRadius: 14).fill()
         let t = text("F6", 25, .semibold, .white)
@@ -342,11 +318,11 @@ enum Demo {
         var scene = Scene(isDark: true)
         override func draw(_ dirty: NSRect) {
             scene.drawWallpaper()
-            scene.drawWindows()
+            scene.drawMenuBar()
         }
     }
 
-    /// A made-up desktop: a wallpaper, a menu bar and an editor.
+    /// A made-up desktop: a wallpaper and a menu bar.
     private final class Scene {
         let isDark, isOpen: Bool
         let ticker = Ticker()
@@ -373,14 +349,13 @@ enum Demo {
             }
         }
 
-        func drawWindows() {
+        func drawMenuBar() {
             guard let c = NSGraphicsContext.current?.cgContext else { return }
-            drawEditor(NSRect(x: 36, y: 34, width: 640, height: 420))
             (isDark ? NSColor.black.withAlphaComponent(0.25) : .white.withAlphaComponent(0.35)).setFill()
             NSRect(x: -900, y: size.height - bar, width: 2700, height: bar).fill()
             let y = size.height - bar / 2
             var x = drawSymbol("apple.logo", 18, y) + 16
-            for (i, title) in ["Editor", "File", "Edit", "View", "Go", "Window", "Help"].enumerated() {
+            for (i, title) in ["Finder", "File", "Edit", "View"].enumerated() {
                 x = drawLabel(title, i == 0 ? .bold : .regular, x, y) + 18
             }
             x = iconRight + 20
@@ -405,78 +380,13 @@ enum Demo {
         }
 
         private func drawLabel(_ s: String, _ weight: NSFont.Weight, _ x: CGFloat, _ y: CGFloat) -> CGFloat {
-            let t = Demo.text(s, 13, weight, ink)
+            let t = text(s, 13, weight, ink)
             t.draw(at: NSPoint(x: x, y: y - t.size().height / 2))
             return x + t.size().width
-        }
-
-        private func drawEditor(_ r: NSRect) {
-            let shape = NSBezierPath(roundedRect: r, xRadius: 14, yRadius: 14)
-            NSGraphicsContext.saveGraphicsState()
-            let shadow = NSShadow()
-            shadow.shadowColor = .black.withAlphaComponent(0.4)
-            shadow.shadowBlurRadius = 24
-            shadow.shadowOffset = NSSize(width: 0, height: -8)
-            shadow.set()
-            Self.color(isDark ? 0x1D1F27 : 0xFFFFFF).setFill()
-            shape.fill()
-            NSGraphicsContext.restoreGraphicsState()
-            for (i, hex) in [UInt32(0xFF5F57), 0xFEBC2E, 0x28C840].enumerated() {
-                Self.color(hex).setFill()
-                NSBezierPath(ovalIn: NSRect(x: r.minX + 14 + CGFloat(i) * 20, y: r.maxY - 25, width: 12, height: 12)).fill()
-            }
-            _ = drawLabel("cart.ts", .medium, r.minX + 88, r.maxY - 19)
-            for (i, line) in Self.code.components(separatedBy: "\n").enumerated() {
-                let y = r.maxY - 60 - CGFloat(i) * 17.5
-                text("\(i + 1)").draw(at: NSPoint(x: r.minX + 18, y: y))
-                text(line, isCode: true).draw(at: NSPoint(x: r.minX + 48, y: y))
-            }
-        }
-
-        private func text(_ s: String, isCode: Bool = false) -> NSAttributedString {
-            let t = NSMutableAttributedString(string: s, attributes: [
-                .font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular), .foregroundColor: ink.withAlphaComponent(isCode ? 0.85 : 0.3),
-            ])
-            guard isCode else { return t }
-            let colors: [(String, UInt32, UInt32)] = [
-                ("\\b(import|from|export|async|function|const|await|return|for|of|if|throw|new)\\b", 0xFF7AB2, 0xAD3DA4),
-                ("\\b[a-zA-Z]+(?=\\()", 0x7FC8FF, 0x2D64B3), ("\\b\\d+\\b", 0xF5C971, 0x9A5B00),
-                ("\"[^\"]*\"", 0x9BD88A, 0x2E7D32), ("//.*", 0x7F8592, 0x8A8F98),
-            ]
-            for (pattern, dark, light) in colors {
-                for m in try! NSRegularExpression(pattern: pattern).matches(in: s, range: NSRange(location: 0, length: t.length)) {
-                    t.addAttribute(.foregroundColor, value: Self.color(isDark ? dark : light), range: m.range)
-                }
-            }
-            return t
         }
 
         private static func color(_ hex: UInt32) -> NSColor {
             NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
         }
-
-        private static let code = """
-            import { db } from "./db"
-            import { priceOf } from "./prices"
-
-            export async function checkout(cartId: string) {
-              const cart = await db.carts.find(cartId)
-              if (cart.items.length === 0) {
-                throw new Error("The cart is empty")
-              }
-
-              // Two tabs can check out the same cart.
-              const lock = await db.lock(cartId, 30)
-              let total = 0
-              for (const item of cart.items) {
-                total += priceOf(item) * item.count
-              }
-
-              const order = await db.orders.create({
-                cartId,
-                total,
-              })
-              await lock.release()
-            """
     }
 }
