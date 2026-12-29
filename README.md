@@ -8,19 +8,19 @@ This is a small menu bar app for that. It's called Bottleneck, after me.
 
 The little guy in the menu bar sleeps when nothing is going on, looks around while Claude works, and stares at you when Claude has a question.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/moods-dark.png">
   <img src="media/moods-light.png" width="720" alt="Asleep: all quiet. Looking around: Claude is working. Eyes wide open: Claude waits for you.">
-</picture>
+</picture></p>
 
 Orange is how many sessions are waiting for an answer. Blue is how many finished while you were doing something else. When that happens, you see the session's name in the menu bar for a few seconds and get a normal notification.
 
 Click it to see everything:
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/panel-dark.png">
   <img src="media/panel-light.png" alt="The panel under the menu bar icon, with sessions on the left and limits, memory and dev servers on the right">
-</picture>
+</picture></p>
 
 The right side is there because I couldn't find any other place that adds up the memory of Claude, its sessions and the dev servers they leave running. You can stop those servers from here.
 
@@ -29,10 +29,10 @@ Two more things it does:
 - A key that jumps to the next session that needs me. Mine is F6, you can set any.
 - A list of sessions that look done, because their PRs are merged or nobody touched them for a day. Tick the ones you don't need and hand the list to Claude to archive.
 
-<picture>
+<p><picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/archive-dark.png">
   <img src="media/archive-light.png" width="632" alt="The window with sessions to archive">
-</picture>
+</picture></p>
 
 ## Install
 
@@ -49,8 +49,8 @@ To see your plan limits you also need a tiny Claude plugin, because Claude only 
 
 ## Before you try it
 
-- It only reads files on your Mac and never goes online.
-- Those files belong to Claude and aren't documented, so any Claude update can break this. It works with Claude 19.39161 on macOS 27.2.
+- It never goes online. It only looks at Claude's files and the running programs on your Mac.
+- Those files aren't documented, so any Claude update can break this. It works with Claude 19.39161 on macOS 27.2.
 - It sees sessions from the desktop app only, not from the terminal.
 - If you mark a session as read here, Claude still shows its own blue dot.
 
