@@ -1,38 +1,42 @@
 # You're absolutely the bottleneck!
 
-Your agents are done. They are waiting for you, and you are in another tab.
+I run a lot of Claude sessions at once, and the desktop app is bad at telling me when one of them needs me. The Dock icon doesn't count unread sessions ([#100738](https://github.com/anthropics/claude-code/issues/100738)), and the "finished" notifications come in without a banner or a sound ([#106491](https://github.com/anthropics/claude-code/issues/106491)). So mostly it was Claude waiting for me, not the other way round.
 
-**Bottleneck** is a small Mac menu bar app for the Claude desktop app. It shows which coding sessions wait for you, which ones have finished, and how much memory they all take.
+This is a small menu bar app for that. It's called Bottleneck, after me.
 
-[![Bottleneck in the menu bar: a session finishes, another one asks a question, and the panel shows them all](media/demo.webp)](media/demo.mp4)
+[![A session finishes and its name shows up in the Mac menu bar, then the panel opens](media/demo.webp)](media/demo.mp4)
 
-## What it does
+The little guy in the menu bar sleeps when nothing is going on, looks around while Claude works, and stares at you when Claude has a question.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/moods-dark.png">
-  <img src="media/moods-light.png" width="720" alt="The creature sleeps when all is quiet, looks around while Claude is working, and stares when Claude waits for you">
+  <img src="media/moods-light.png" width="720" alt="Asleep: all quiet. Looking around: Claude is working. Eyes wide open: Claude waits for you.">
 </picture>
 
-- **Counts what needs you.** Orange is for sessions that wait for your answer, blue for finished ones you haven't read.
-- **Says who it was.** When a session finishes or asks something, its name slides into the menu bar for three seconds. You also get a notification, unless you are already in Claude.
-- **Takes you there.** One key opens the next session that needs you. Pick any key in Settings, even a bare F6.
-- **Shows the whole picture.** Click the icon for every session, your plan limits, memory and local servers, with a button to stop a server you forgot.
+Orange is how many sessions are waiting for an answer. Blue is how many finished while you were doing something else. When that happens, you see the session's name in the menu bar for a few seconds and get a normal notification.
+
+Click it to see everything:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/panel-dark.png">
-  <img src="media/panel-light.png" width="656" alt="The panel: sessions on the left, plan limits, memory and local servers on the right">
+  <img src="media/panel-light.png" alt="The panel under the menu bar icon, with sessions on the left and limits, memory and dev servers on the right">
 </picture>
 
-- **Helps you clean up.** It finds sessions that look done, for example because their PRs are merged, and hands the list to Claude to archive.
+The right side is there because I couldn't find any other place that adds up the memory of Claude, its sessions and the dev servers they leave running. You can stop those servers from here.
+
+Two more things it does:
+
+- A key that jumps to the next session that needs me. Mine is F6, you can set any.
+- A list of sessions that look done, because their PRs are merged or nobody touched them for a day. Tick the ones you don't need and hand the list to Claude to archive.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="media/archive-dark.png">
-  <img src="media/archive-light.png" width="576" alt="The archive window: sessions that look done, with their PRs and memory">
+  <img src="media/archive-light.png" width="632" alt="The window with sessions to archive">
 </picture>
 
 ## Install
 
-You need macOS 14 or later, the Claude desktop app, and Apple's Command Line Tools (`xcode-select --install`).
+There is no download yet, you build it yourself. It takes less than a minute. You need macOS 14 or newer, the Claude desktop app and Apple's Command Line Tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/Evgeny-/absolutely-the-bottleneck.git
@@ -41,32 +45,17 @@ cd absolutely-the-bottleneck
 open ~/Applications/Bottleneck.app
 ```
 
-### Plan limits
+To see your plan limits you also need a tiny Claude plugin, because Claude only gives those numbers to plugins. In the desktop app, click **+** next to the prompt, then **Plugins**, then **Add marketplace**, and enter `Evgeny-/absolutely-the-bottleneck`. The plugin is called `menu-bar-limits`. Everything else works without it.
 
-Claude tells the limits only to its own plugins, so the app needs a tiny one to show them. It saves the percentages and reset times to `~/.claude/menu-bar-limits.json` after each answer.
+## Before you try it
 
-In the Claude desktop app, click **+** next to the prompt, then **Plugins** and **Add marketplace**. Enter `Evgeny-/absolutely-the-bottleneck` and add `menu-bar-limits`.
+- It only reads files on your Mac and never goes online.
+- Those files belong to Claude and aren't documented, so any Claude update can break this. It works with Claude 19.39161 on macOS 27.2.
+- It sees sessions from the desktop app only, not from the terminal.
+- If you mark a session as read here, Claude still shows its own blue dot.
 
-Without the plugin everything else works, and the limits stay hidden.
+## Changing it
 
-## Good to know
+It's plain Swift files and `build.sh`, no Xcode project. Run the app's binary with `--dump` to print what it sees. `media/make.sh` redraws the video and the screenshots. The projects in them are made up.
 
-- **Your data stays on your Mac.** The app reads files that Claude keeps there and the list of running processes. It never connects to the internet.
-- **A Claude update can break it.** Those files are not documented and can change. Bottleneck was made with Claude 19.39161 on macOS 27.2.
-- **Terminal sessions don't show up.** Only sessions from the Claude desktop app do.
-- **Local servers** are programs that listen on a port and run from a Git repository in your home folder.
-- **Mark as read** works only in Bottleneck. Claude keeps its own blue dot until you open the session.
-
-## Development
-
-There is no Xcode project, only Swift files and `build.sh`.
-
-| Command | What it does |
-|---|---|
-| `./build.sh` | Builds the app and installs it in `~/Applications` |
-| `~/Applications/Bottleneck.app/Contents/MacOS/bottleneck --dump` | Prints what the app sees |
-| `media/make.sh` | Draws the pictures and the video above, with made-up projects |
-
-## License
-
-[MIT](LICENSE). Not affiliated with Anthropic. Claude is a trademark of Anthropic.
+MIT license. Not made by or affiliated with Anthropic.

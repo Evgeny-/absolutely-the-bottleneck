@@ -19,4 +19,4 @@ def frames():
 
 
 rest = frames()
-next(rest).save(target, save_all=True, append_images=rest, duration=1000 // FPS, loop=0, quality=80, method=3)
+next(rest).save(target, save_all=True, append_images=rest, duration=1000 // FPS, loop=0, quality=70, method=3)
