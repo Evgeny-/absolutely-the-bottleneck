@@ -190,7 +190,7 @@ enum Demo {
 
     // MARK: Video
 
-    static let length = 24.2
+    static let length = 28.4
 
     /// Eases from 0 to 1 while `t` goes from `start` to `start + length`.
     private static func ease(_ t: Double, _ start: Double, _ length: Double = 0.35) -> CGFloat {
@@ -208,17 +208,39 @@ enum Demo {
     ]
     /// When each count of waiting and finished sessions begins.
     private static let counts: [(at: Double, waiting: Int, finished: Int)] = [
-        (0, 0, 0), (2.7, 0, 1), (5.5, 1, 1), (8.3, 2, 1), (17.9, 1, 1), (18.9, 0, 1), (19.9, 0, 0),
+        (0, 0, 0), (2.7, 0, 1), (5.5, 1, 1), (8.3, 2, 1), (19.3, 1, 1), (20.9, 0, 1), (21.75, 0, 0),
     ]
     private static let captions: [(from: Double, to: Double, text: String)] = [
         (0.2, 2.1, "Claude is working"),
         (2.6, 4.9, "Claude finished"),
         (5.4, 7.7, "Claude is waiting for you"),
         (8.4, 11.0, "You're absolutely\nthe bottleneck!"),
-        (17.0, 20.5, "F6 opens the next session"),
-        (21.0, 23.8, "You're absolutely right!"),
+        (16.4, 18.0, "F6 opens the next session"),
     ]
-    private static let presses = [17.8, 18.8, 19.8]
+    private static let presses = [18.3, 20.1, 21.7]
+
+    /// A session that F6 opens. The answer is always "yes".
+    private struct Chat {
+        let at: Double, title: String, text: String, yes: [Double]
+        var reply: (at: Double, text: String)?
+    }
+    private static let chats = [
+        Chat(at: 18.35, title: "Flaky checkout test", text: """
+            I ran the checkout test 50 times and it failed 6 times. It only fails when two tabs open the same cart at once, so the test is right and the race is real. Both requests read the stock before either of them writes it back, and the last one wins. I looked for real orders with this problem and found none, but nothing in the code prevents it.
+            There are two ways to go. Retrying the test takes five minutes and hides the problem. Locking the cart fixes it, but it changes how checkout behaves under load, and I would measure that before the release.
+            Should I retry the test or fix the race?
+            """, yes: [18.9]),
+        Chat(at: 20.15, title: "Postgres 18 upgrade", text: """
+            The upgrade works on my copy of the database. All 214 migrations run, and the slowest one takes 11 minutes because it rewrites the whole orders table. Two extensions needed a newer version, and I updated both.
+            Before you say yes, there are two things to know. Staging will be down for about 20 minutes. Last night's backup of staging also didn't finish, so if this goes wrong, we can't go back.
+            OK to migrate staging?
+            """, yes: [20.5]),
+        Chat(at: 21.75, title: "Dark mode for settings", text: """
+            PR #218 is ready. The settings page now follows the system theme, and you can also pick light or dark by hand. I replaced 46 fixed colors with the ones from the theme. The choice is saved in the browser, so people have to pick it again on every device.
+            I left the billing page alone. It uses an old stylesheet, and changing it would touch the invoices too. The logo is still black on black in the dark theme, because I couldn't find a white version of it.
+            All checks pass.
+            """, yes: [22.1, 25.6], reply: (23.8, "You didn't read any of that, did you?")),
+    ]
     private static let click = 12.05
 
     static func writeVideo() {
@@ -245,8 +267,8 @@ enum Demo {
         }
         ticker.layoutWidth()
 
-        // Close to the icon at first, back for the panel, and close again for the end.
-        let close = 1 - smooth(t, 11.1, 0.9) + smooth(t, 16.1, 0.9)
+        // Close to the icon at first, then back for the panel.
+        let close = 1 - smooth(t, 11.1, 0.9)
         let zoom = 1 + 1.9 * close
         let icon = NSPoint(x: scene.icon.midX, y: scene.icon.midY), middle = NSPoint(x: size.width / 2, y: icon.y)
         func mix(_ a: NSPoint, _ b: NSPoint, _ f: CGFloat) -> NSPoint { NSPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f) }
@@ -256,6 +278,12 @@ enum Demo {
             let c = NSGraphicsContext.current!.cgContext
             scene.drawWallpaper()
             c.saveGState()
+            // Closer to the chat for its last two lines.
+            let near = 1 + 0.32 * smooth(t, 23.1, 0.7)
+            c.translateBy(x: size.width / 2, y: 100)
+            c.scaleBy(x: near, y: near)
+            c.translateBy(x: -size.width / 2, y: -100)
+            if let chat = chats.last(where: { $0.at <= t }) { drawChat(chat, t) }
             c.translateBy(x: place.x, y: place.y)
             c.scaleBy(x: zoom, y: zoom)
             c.translateBy(x: -focus.x, y: -focus.y)
@@ -267,7 +295,7 @@ enum Demo {
                 panel.draw(in: NSRect(origin: .zero, size: size), from: .zero, operation: .sourceOver, fraction: shown, respectFlipped: false, hints: nil)
             }
             for p in captions { drawCaption(p.text, min(ease(t, p.from, 0.5), 1 - ease(t, p.to, 0.3))) }
-            drawKey(min(ease(t, 17.0, 0.4), 1 - ease(t, 20.5, 0.3)), pressed: presses.contains { $0 <= t && t < $0 + 0.18 })
+            drawKey(min(ease(t, 16.4, 0.4), 1 - ease(t, 22.7, 0.3)), pressed: presses.contains { $0 <= t && t < $0 + 0.18 })
 
             // To the icon, and then out of the way.
             var p = mix(NSPoint(x: 330, y: 230), NSPoint(x: scene.icon.minX + 10, y: icon.y - 3), smooth(t, 11.3, 0.7))
@@ -289,16 +317,76 @@ enum Demo {
         c.restoreGState()
     }
 
+    private static func drawChat(_ chat: Chat, _ t: Double) {
+        guard let c = NSGraphicsContext.current?.cgContext else { return }
+        func fill(_ r: NSRect, _ white: CGFloat, _ radius: CGFloat) {
+            NSColor(white: white, alpha: 1).setFill()
+            NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).fill()
+        }
+        let ink = NSColor(white: 1, alpha: 0.88)
+        let window = NSRect(x: 100, y: 92, width: 520, height: 306), left = window.minX + 22, width = window.width - 44
+        c.saveGState()
+        defer { c.restoreGState() }
+        c.setAlpha(ease(t, chat.at, 0.15))
+
+        c.saveGState()
+        c.setShadow(offset: CGSize(width: 0, height: -10), blur: 30, color: NSColor(white: 0, alpha: 0.5).cgColor)
+        fill(window, 0.13, 12)
+        c.restoreGState()
+        for (i, color) in [NSColor.systemRed, .systemYellow, .systemGreen].enumerated() {
+            color.setFill()
+            NSBezierPath(ovalIn: NSRect(x: window.minX + 14 + CGFloat(i) * 20, y: window.maxY - 25, width: 12, height: 12)).fill()
+        }
+        let title = text(chat.title, 13, .semibold, ink)
+        title.draw(at: NSPoint(x: window.midX - title.size().width / 2, y: window.maxY - 19 - title.size().height / 2))
+
+        // What is being typed.
+        let field = NSRect(x: window.minX + 14, y: window.minY + 14, width: window.width - 28, height: 36)
+        fill(field, 0.2, 10)
+        let typed = chat.yes.first { $0 <= t && t < $0 + 0.4 }.map { String("yes".prefix(1 + Int((t - $0) / 0.1))) }
+        let line = typed.map { text($0, 14, .regular, ink) } ?? text("Reply", 14, .regular, NSColor(white: 1, alpha: 0.35))
+        line.draw(at: NSPoint(x: field.minX + 12, y: field.midY - line.size().height / 2))
+
+        // The messages end above the field, so a long one runs out of the window at the top.
+        var messages: [(at: Double, text: String, mine: Bool)] = [(0, chat.text, false)]
+        messages += chat.yes.map { ($0 + 0.4, "yes", true) }
+        if let reply = chat.reply { messages.append((reply.at, reply.text, false)) }
+        c.clip(to: NSRect(x: window.minX, y: field.maxY + 6, width: window.width, height: window.maxY - 38 - field.maxY - 6))
+        var y = field.maxY + 14
+        for m in messages.sorted(by: { $0.at > $1.at }) where m.at <= t {
+            let shown = ease(t, m.at, 0.25), body = NSMutableAttributedString(attributedString: text(m.text, 14, .regular, ink))
+            let style = NSMutableParagraphStyle()
+            style.lineSpacing = 3
+            style.paragraphSpacing = 9
+            body.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: body.length))
+            let area = body.boundingRect(with: NSSize(width: width, height: 2000), options: .usesLineFragmentOrigin)
+            let h = ceil(area.height), w = ceil(area.width)
+            c.saveGState()
+            c.setAlpha(shown * ease(t, chat.at, 0.15))
+            if m.mine {
+                fill(NSRect(x: left + width - w - 24, y: y, width: w + 24, height: h + 12), 0.26, 12)
+                body.draw(with: NSRect(x: left + width - w - 12, y: y + 6, width: w + 2, height: h), options: .usesLineFragmentOrigin)
+            } else {
+                body.draw(with: NSRect(x: left, y: y, width: width, height: h), options: .usesLineFragmentOrigin)
+            }
+            c.restoreGState()
+            y += (h + (m.mine ? 26 : 14)) * shown
+        }
+        // Fades the line that is cut at the top.
+        let top = NSRect(x: window.minX, y: window.maxY - 66, width: window.width, height: 28)
+        NSGradient(starting: NSColor(white: 0.13, alpha: 0), ending: NSColor(white: 0.13, alpha: 1))?.draw(in: top, angle: 90)
+    }
+
     private static func drawKey(_ shown: CGFloat, pressed: Bool) {
         guard shown > 0, let c = NSGraphicsContext.current?.cgContext else { return }
         c.saveGState()
         c.setAlpha(shown)
-        let r = NSRect(x: size.width / 2 - 38, y: pressed ? 45 : 50, width: 76, height: 70)
+        let r = NSRect(x: size.width / 2 - 31, y: pressed ? 18 : 22, width: 62, height: 54)
         NSColor(white: 0.08, alpha: 1).setFill()
-        NSBezierPath(roundedRect: NSRect(x: r.minX, y: 42, width: 76, height: 70), xRadius: 14, yRadius: 14).fill()
+        NSBezierPath(roundedRect: NSRect(x: r.minX, y: 15, width: 62, height: 54), xRadius: 12, yRadius: 12).fill()
         NSColor(white: pressed ? 0.24 : 0.29, alpha: 1).setFill()
-        NSBezierPath(roundedRect: r, xRadius: 14, yRadius: 14).fill()
-        let t = text("F6", 25, .semibold, .white)
+        NSBezierPath(roundedRect: r, xRadius: 12, yRadius: 12).fill()
+        let t = text("F6", 20, .semibold, .white)
         t.draw(at: NSPoint(x: r.midX - t.size().width / 2, y: r.midY - t.size().height / 2))
         c.restoreGState()
     }
