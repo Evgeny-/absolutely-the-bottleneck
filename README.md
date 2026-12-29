@@ -1,10 +1,18 @@
 # You're absolutely the bottleneck!
 
-I run a lot of Claude sessions at once, and the desktop app is bad at telling me when one of them needs me. The Dock icon doesn't count unread sessions ([#100738](https://github.com/anthropics/claude-code/issues/100738)), and the "finished" notifications come in without a banner or a sound ([#106491](https://github.com/anthropics/claude-code/issues/106491)). So mostly it was Claude waiting for me, not the other way round.
-
-This is a small menu bar app for that. It's called Bottleneck, after me.
+**Fix your Claude desktop app.** Get notifications you can see and hear, and a count of the sessions that need you.
 
 [![A session finishes and its name shows up in the Mac menu bar, then the panel opens](media/demo.webp)](media/demo.mp4)
+
+I run a lot of Claude sessions at once, and the Mac app is bad at telling me when one of them needs me:
+
+- When a session finishes, the notification has no banner and no sound. It's a known bug ([#106491](https://github.com/anthropics/claude-code/issues/106491)).
+- The Dock icon doesn't count the finished sessions you haven't read yet ([#100738](https://github.com/anthropics/claude-code/issues/100738)).
+- Nothing shows how much memory all those sessions and their dev servers take.
+
+So mostly it was Claude waiting for me, not the other way round. This small menu bar app takes care of all three, and it doesn't change anything in the Claude app itself. It's called Bottleneck, after me.
+
+## How it works
 
 The little guy in the menu bar sleeps when nothing is going on, looks around while Claude works, and stares at you when Claude has a question.
 
@@ -22,7 +30,7 @@ Click it to see everything:
   <img src="media/panel-light.png" alt="The panel under the menu bar icon, with sessions on the left and limits, memory and dev servers on the right">
 </picture></p>
 
-The right side is there because I couldn't find any other place that adds up the memory of Claude, its sessions and the dev servers they leave running. You can stop those servers from here.
+The right side adds up the memory of Claude, its sessions and the dev servers they leave running. You can stop those servers from here.
 
 Two more things it does:
 
