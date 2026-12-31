@@ -9,7 +9,8 @@ let claudeBundleID = "com.anthropic.claudefordesktop"
 let supportDir = NSHomeDirectory() + "/Library/Application Support/Claude"
 
 /// A decision is a reply you have read that still leaves the next step to you.
-enum Kind { case waiting, finished, working, decision, idle }
+/// A project's own sessions answer to the project: Claude doesn't list them or tell you about them.
+enum Kind { case waiting, finished, working, decision, idle, project }
 
 struct PullRequest {
     let number: Int
@@ -76,7 +77,7 @@ final class SessionReader {
             open.append((id, pid, live, d))
         }
         for id in asking.subtracting(open.map(\.id)) {
-            guard let d = details(id), d["isArchived"] as? Bool != true, d["standingAsk"] is [String: Any] else { continue }
+            guard let d = details(id), d["isArchived"] as? Bool != true, isAsking(d) else { continue }
             open.append((id, 0, [:], d))
         }
         let ids = Set(open.map(\.id))
@@ -138,6 +139,11 @@ final class SessionReader {
                 isMerged: $0["state"] as? String == "MERGED")
         }
 
+        // Until you take it over from the project.
+        if let spawn = d["remoteControlSpawn"] as? [String: Any], spawn["projectThreadChild"] as? Bool == true, spawn["detachedAt"] == nil {
+            s.kind = .project
+            return s
+        }
         switch status {
         case "waiting":
             s.kind = .waiting
@@ -148,7 +154,7 @@ final class SessionReader {
         case "idle":
             // The same marks as in Claude's own list: a question it asked you, then
             // work that goes on in the background, then a reply you haven't opened.
-            if d["standingAsk"] is [String: Any] {
+            if isAsking(d) {
                 s.kind = .waiting
                 if let ask = summary?["needs_action"] as? String, !ask.isEmpty { s.detail = ask }
                 // Announced even if the reply was, a moment before the question was known.
@@ -168,6 +174,15 @@ final class SessionReader {
             s.since = Date(timeIntervalSince1970: changed / 1000)
         }
         return s
+    }
+
+    /// The file can keep a question that Claude no longer shows: after a week, or
+    /// once all pull requests of the session have been merged or closed since.
+    private func isAsking(_ d: [String: Any]) -> Bool {
+        guard let ask = d["standingAsk"] as? [String: Any] else { return false }
+        let asked = num(ask["at"]), own = pulls(d).filter { $0["inherited"] as? Bool != true }
+        if Date().timeIntervalSince1970 - asked / 1000 > 7 * 86400 { return false }
+        return own.contains { $0["state"] as? String == "OPEN" } || !own.contains { num($0["mergedSeenAt"]) > asked }
     }
 
     /// What the last reply left to you. It is out of date after a day, or once
